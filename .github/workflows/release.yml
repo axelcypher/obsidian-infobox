@@ -1,58 +1,78 @@
+# Einheitlicher Build- & Release-Workflow für alle Revamped-Plugins.
+# Quelle: obsidian-plugins/_shared/workflows/release.yml
+# NICHT im Plugin-Repo direkt bearbeiten, sondern hier ändern und mit
+# sync-workflows.ps1 in alle Repos kopieren (siehe AGENTS.md).
+
 name: Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Existing tag to publish
-        required: true
-        type: string
   push:
     tags:
       - "[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Bestehender Tag (x.y.z), der gebaut und veröffentlicht werden soll
+        required: true
+        type: string
 
 permissions:
   contents: write
-  id-token: write
-  attestations: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - name: Check out tagged source
-        uses: actions/checkout@v6
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ env.TAG }}
 
-      - name: Validate release metadata
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate manifest
         run: |
-          node -e "const fs=require('fs'); const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8')); const versions=JSON.parse(fs.readFileSync('versions.json','utf8')); if (manifest.version !== process.env.RELEASE_TAG) throw new Error('manifest version does not match tag'); if (!versions[process.env.RELEASE_TAG]) throw new Error('versions.json is missing the release');"
-          test "$(node -p "require('./manifest.json').id")" = "omni-infobox"
-          test "$(node -p "require('./manifest.json').name")" = "Omni Infobox"
+          node -e '
+            const m = require("./manifest.json");
+            const tag = process.env.TAG;
+            const fail = (msg) => { console.error("::error::" + msg); process.exit(1); };
+            if (m.version !== tag) fail(`manifest.json version ${m.version} != tag ${tag}`);
+            if (!/^axlc-[a-z0-9-]+-revamped$/.test(m.id)) fail(`id "${m.id}" must match axlc-<name>-revamped`);
+            if (!m.name.endsWith(" (Revamped)")) fail(`name "${m.name}" must end with " (Revamped)"`);
+            if (m.author !== "axelcypher") fail(`author must be axelcypher`);
+          '
 
-      - name: Attest release assets
-        uses: actions/attest@v4
-        with:
-          subject-path: |
-            main.js
-            styles.css
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci
+          elif [ -f package.json ]; then npm install
+          fi
+
+      - name: Build
+        run: |
+          if [ -f package.json ]; then npm run build --if-present; fi
+
+      - name: Collect release assets
+        run: |
+          # Build-Ausgabe liegt in dist/ oder im Repo-Stamm
+          if [ -f dist/main.js ]; then SRC=dist; else SRC=.; fi
+          mkdir -p release
+          cp "$SRC/main.js" release/
+          cp manifest.json release/
+          if [ -f "$SRC/styles.css" ]; then cp "$SRC/styles.css" release/; fi
+          ls -la release
 
       - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$RELEASE_TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" \
-              main.js manifest.json styles.css \
-              --repo "${{ github.repository }}" \
-              --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
           else
-            gh release create "$RELEASE_TAG" \
-              main.js manifest.json styles.css \
-              --repo "${{ github.repository }}" \
-              --verify-tag \
-              --generate-notes
+            gh release create "$TAG" release/* --title "$TAG" --generate-notes --verify-tag
           fi

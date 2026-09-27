@@ -1,4 +1,16 @@
-# Omni Infobox
+# Omni Infobox (Revamped)
+
+> **Private revamp.** This is a personal rewrite of [Omni Infobox](https://github.com/omni-gh549/obsidian-infobox) by
+> [omni-gh549](https://github.com/omni-gh549), maintained by [axelcypher](https://github.com/axelcypher)
+> for my own use. It is not published in the Obsidian community plugin directory.
+> All credit for the original plugin goes to its author. Please report issues with this
+> version here, not upstream.
+
+## What's different in this revamp
+
+- **Footnotes:** Markdown footnotes (`[^1]`) inside infobox content are resolved and rendered as clickable references, with the definition shown on hover.
+- **Plugin identity:** own plugin ID `axlc-infobox-revamped` and name *Omni Infobox (Revamped)*, so it can run next to the original.
+- **Release workflow:** streamlined build & release workflow shared with my other revamps.
 
 An Obsidian plugin that renders Wikipedia-style infoboxes from YAML frontmatter, featuring an interactive visual editor and a floating panel pinned to the top-right of the reading and editing panes.
 
@@ -20,13 +32,18 @@ An Obsidian plugin that renders Wikipedia-style infoboxes from YAML frontmatter,
 
 ### Manual
 
-1. Download `main.js`, `styles.css`, and `manifest.json` from the [latest release](../../releases/latest)
-2. Copy them into `.obsidian/plugins/omni-infobox/` inside your vault
-3. Enable the plugin in **Settings → Community Plugins**
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/axelcypher/obsidian-infobox/releases/latest).
+2. Copy them into `.obsidian/plugins/axlc-infobox-revamped/` inside your vault.
+3. Enable **Omni Infobox (Revamped)** in **Settings → Community plugins**.
 
-### Community Plugins
+### BRAT
 
-Search for **Omni Infobox** in the Obsidian community plugin browser.
+Add `axelcypher/obsidian-infobox` as a beta plugin in [BRAT](https://github.com/TfTHacker/obsidian42-brat).
+
+### Switching from the original plugin
+
+This revamp uses its own plugin ID (`axlc-infobox-revamped`), so it installs next to the original instead of replacing it.
+Disable the original, copy its `data.json` into `.obsidian/plugins/axlc-infobox-revamped/` if you want to keep your settings, then enable this version.
 
 ## Usage
 
@@ -34,8 +51,8 @@ Search for **Omni Infobox** in the Obsidian community plugin browser.
 
 Open the Command Palette (`Ctrl/Cmd + P`) to access:
 
-- **Omni Infobox: Add/Edit Infobox** — initializes an infobox on the current note, or opens the editor if one already exists
-- **Omni Infobox: Remove Infobox** — removes the `infobox` block from frontmatter entirely (only available when the note has an infobox)
+- **Omni Infobox (Revamped): Add/Edit Infobox** — initializes an infobox on the current note, or opens the editor if one already exists
+- **Omni Infobox (Revamped): Remove Infobox** — removes the `infobox` block from frontmatter entirely (only available when the note has an infobox)
 
 ### Visual editor
 

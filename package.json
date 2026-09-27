@@ -1,6 +1,17 @@
 {
-  "name": "omni-infobox-tests",
+  "name": "axlc-infobox-revamped",
+  "version": "1.2.0",
   "private": true,
-  "scripts": { "test": "node --test tests/*.test.js" },
-  "devDependencies": { "js-yaml": "^4.1.0" }
+  "description": "Renders Wikipedia-style infoboxes from YAML frontmatter, with a visual editor, galleries and footnote references. Private revamp of Omni Infobox by omni-gh549.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "js-yaml": "^4.1.0"
+  },
+  "author": "axelcypher",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/axelcypher/obsidian-infobox.git"
+  }
 }
