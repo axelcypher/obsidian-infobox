@@ -345,11 +345,7 @@ test('"Remove infobox" is only offered with an infobox and removes nothing else'
     assert.equal(env.command('add-infobox'), false);
 });
 
-// ── Known bugs ───────────────────────────────────────────────────
-
-test('"Add infobox" never replaces an infobox that Obsidian has not read yet', {
-    todo: 'BUG IB-1: the command only asks the index, a missing answer counts as "no infobox"'
-}, async () => {
+test('"Add infobox" never replaces an infobox that Obsidian has not read yet', async () => {
     const env = await start({ notes: { 'Ada.md': NOTE }, open: ['Ada.md'] });
     const before = env.infobox('Ada.md');
     env.forget('Ada.md');
@@ -361,23 +357,37 @@ test('"Add infobox" never replaces an infobox that Obsidian has not read yet', {
     assert.equal(byLabel(modals[0].modalEl, 'Field value').length, 2);
 });
 
+test('"Add infobox" says so when the note cannot take one, and opens no editor', async t => {
+    t.mock.method(console, 'error', () => {});
+    const note = '---\ninfobox: [\n---\nText.\n';
+    const env = await start({ notes: { 'Ada.md': note }, open: ['Ada.md'] });
+    env.failWith(new Error('Broken properties'));
+
+    env.command('add-infobox');
+    await settle();
+
+    assert.equal(env.note('Ada.md'), note);
+    assert.equal(modals.length, 0);
+    assert.deepEqual(notices, ['Could not add an infobox. Please check the properties of this note.']);
+});
+
 for (const [name, value, kept] of [
-    ['entries with a colon', '\n        - Nobel Prize: 1921\n        - Copley Medal: 1925', ['Nobel Prize', '1921', '1925']],
-    ['groups', '\n        Prizes: [Nobel Prize]\n        Medals: [Copley Medal]', ['Prizes', 'Nobel Prize', 'Copley Medal']]
+    ['entries with a colon', '\n        - Nobel Prize: 1921\n        - Copley Medal: 1925', '- Nobel Prize: 1921\n- Copley Medal: 1925'],
+    ['groups', '\n        Prizes: [Nobel Prize]\n        Medals: [Copley, "[[Franklin]]"]', '- Prizes: Nobel Prize\n- Medals: Copley, [[Franklin]]'],
+    ['a link in a group', '\n        Prize: [[Nobel Prize]]', '- Prize: [[Nobel Prize]]']
 ]) {
-    test(`${name} inside a field survive a new label`, {
-        todo: 'BUG IB-2: the editor shows and saves them as "[object Object]"'
-    }, async () => {
-        const { env, editor } = await openEditor(`---\ninfobox:\n  title: Ada\n  fields:\n    - Awards:${value}\n---\n`);
+    test(`${name} inside a field survive a new label`, async () => {
+        const { editor, infobox } = await openEditor(`---\ninfobox:\n  title: Ada\n  fields:\n    - Awards:${value}\n---\n`);
 
         fill(one(editor, 'Field label'), 'Honours');
         tabTo(one(editor, 'Field label'), one(editor, 'Field value'));
         await settle();
 
-        assert.match(env.note('Ada.md'), /Honours/);
-        for (const text of kept) assert.ok(env.note('Ada.md').includes(text), text);
+        assert.deepEqual(infobox().fields, [{ Honours: kept }]);
     });
 }
+
+// ── Known bugs ───────────────────────────────────────────────────
 
 test('a second value in the same entry survives an edit of the first', {
     todo: 'BUG IB-3: the entry is replaced as a whole, what the editor does not show is gone'
