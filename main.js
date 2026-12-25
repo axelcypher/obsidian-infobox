@@ -197,8 +197,15 @@ function splitOutsideLinks(str, delimiter) {
 // Backward compatibility alias for tests
 const splitOutsideWikilinks = splitOutsideLinks;
 
+/** A group of entries (a mapping in YAML) is a list with one entry each. */
+function groupToList(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.entries(value).map(([key, item]) => ({ [key]: item }));
+}
+
 function extractListItems(value, normalizeFn) {
     if (value == null) return [];
+    value = groupToList(value);
     if (Array.isArray(value)) {
         return value.map(item => typeof normalizeFn === 'function' ? normalizeFn(item) : String(item)).filter(Boolean);
     }
@@ -561,7 +568,7 @@ class InfoboxEditModal extends Modal {
         fields.forEach((item, index) => {
             if (!item || typeof item !== 'object') return;
             const key = Object.keys(item)[0];
-            const val = item[key];
+            const val = groupToList(item[key]);
             if (!key) return;
             const isSection = key.toLowerCase() === 'section';
             const rowCls = isSection
@@ -697,7 +704,7 @@ class InfoboxEditModal extends Modal {
                 });
                 valInput.value = Array.isArray(val)
                     ? val.map(item => `- ${this.normalizeInlineValue(item)}`).join('\n')
-                    : (val ?? '');
+                    : this.normalizeInlineValue(val);
                 valInput.addEventListener('dragstart', e => e.stopPropagation());
 
                 labelInput.addEventListener('change', e => {
@@ -1251,20 +1258,24 @@ class InfoboxPlugin extends Plugin {
                 if (!file) return false;
 
                 if (!checking) {
-                    const cache = this.app.metadataCache.getFileCache(file);
-                    const hasExisting = cache?.frontmatter?.infobox && typeof cache.frontmatter.infobox === 'object';
-                    const currentIb = hasExisting
-                        ? JSON.parse(JSON.stringify(cache.frontmatter.infobox))
-                        : { title: file.basename, fields: [] };
-
-                    // If no infobox exists yet, write the initial structure to frontmatter
-                    if (!hasExisting) {
-                        this.app.fileManager.processFrontMatter(file, frontmatter => {
-                            frontmatter.infobox = JSON.parse(JSON.stringify(currentIb));
-                        });
+                    const edit = infobox => new InfoboxEditModal(this.app, file, JSON.parse(JSON.stringify(infobox))).open();
+                    const known = this.app.metadataCache.getFileCache(file)?.frontmatter?.infobox;
+                    if (known && typeof known === 'object') {
+                        edit(known);
+                        return true;
                     }
 
-                    new InfoboxEditModal(this.app, file, currentIb).open();
+                    // Obsidian may not have read the note yet, so the note itself decides whether it gets a new infobox
+                    let infobox;
+                    this.app.fileManager.processFrontMatter(file, frontmatter => {
+                        if (!frontmatter.infobox || typeof frontmatter.infobox !== 'object') {
+                            frontmatter.infobox = { title: file.basename, fields: [] };
+                        }
+                        infobox = frontmatter.infobox;
+                    }).then(() => edit(infobox)).catch(error => {
+                        console.error('[Infobox] Could not add an infobox', error);
+                        new obsidian.Notice('Could not add an infobox. Please check the properties of this note.');
+                    });
                 }
                 return true;
             }
@@ -1402,6 +1413,14 @@ class InfoboxPlugin extends Plugin {
                     return text.startsWith('[[') && text.endsWith(']]') ? text : `[[${text}]]`;
                 }
                 return this.normalizeInlineValue(item);
+            }).join(', ');
+        }
+
+        // An entry with a colon, e.g. "Nobel Prize: 1921". Inside it a list of one text is no link.
+        if (typeof value === 'object') {
+            return Object.entries(value).map(([key, item]) => {
+                const single = Array.isArray(item) && item.length === 1 && typeof item[0] === 'string';
+                return `${key}: ${this.normalizeInlineValue(single ? item[0] : item)}`;
             }).join(', ');
         }
 
