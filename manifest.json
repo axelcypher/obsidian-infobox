@@ -1,7 +1,7 @@
 {
 	"id": "axlc-infobox-revamped",
 	"name": "Omni Infobox (Revamped)",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"minAppVersion": "1.4.0",
 	"description": "Renders Wikipedia-style infoboxes from YAML frontmatter, with a visual editor, galleries and footnote references. Private revamp of Omni Infobox by omni-gh549.",
 	"author": "axelcypher",

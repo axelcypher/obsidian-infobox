@@ -40,6 +40,14 @@ for (const [name, value, texts] of [
     });
 }
 
+test('entries with a colon are readable', async () => {
+    assert.deepEqual(await shown('\n        - Nobel Prize: 1921\n        - Copley Medal: 1925'), ['Nobel Prize: 1921', 'Copley Medal: 1925']);
+});
+
+test('a group of entries is readable', async () => {
+    assert.deepEqual(await shown('\n        Prizes: Nobel Prize\n        Medals: [Copley, Franklin]'), ['Prizes: Nobel Prize', 'Medals: Copley, Franklin']);
+});
+
 // ── Known bugs ───────────────────────────────────────────────────
 
 for (const value of ['1,80 m', '1,000,000 people', '3,5 kg']) {
@@ -54,12 +62,4 @@ test('an apostrophe does not keep a list from being split', {
     todo: 'BUG IB-11: it counts as an opening quotation mark, everything after it is one text'
 }, async () => {
     assert.deepEqual(await shown("Newton's laws | Optics"), ["Newton's laws", 'Optics']);
-});
-
-test('entries with a colon are readable', {
-    todo: 'BUG IB-2: they are shown as "[object Object]"'
-}, async () => {
-    const [prize, medal] = await shown('\n        - Nobel Prize: 1921\n        - Copley Medal: 1925');
-    assert.match(prize, /Nobel Prize.*1921/);
-    assert.match(medal, /Copley Medal.*1925/);
 });
