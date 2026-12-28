@@ -448,9 +448,7 @@ test('what could not be saved by itself is reported and written by "Save"', asyn
 });
 
 for (const path of ['Scan.pdf', 'Photo.jpg', 'Board.canvas']) {
-    test(`"Add infobox" is not offered for ${path}`, {
-        todo: 'BUG IB-6: properties can only be written to notes, Obsidian asks for a Markdown file there'
-    }, async () => {
+    test(`"Add infobox" is not offered for ${path}`, async () => {
         const env = await start({ notes: { 'Ada.md': NOTE }, attachments: [path], open: [path] });
         assert.equal(env.plugin.commands['add-infobox'].checkCallback(true), false);
     });

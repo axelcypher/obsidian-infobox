@@ -1288,7 +1288,7 @@ class InfoboxPlugin extends Plugin {
             name: 'Add infobox',
             checkCallback: (checking) => {
                 const file = this.app.workspace.getActiveFile();
-                if (!file) return false;
+                if (!/\.md$/i.test(file?.path)) return false; // only notes have properties
 
                 if (!checking) {
                     const edit = infobox => new InfoboxEditModal(this.app, file, JSON.parse(JSON.stringify(infobox))).open();
