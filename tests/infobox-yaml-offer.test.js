@@ -68,9 +68,7 @@ test('text blocks are left alone', async () => {
 
 // ── Known bugs ───────────────────────────────────────────────────
 
-test('text blocks inside a list are left alone as well', {
-    todo: 'BUG IB-16: they are not recognised, the quotes end up in the text'
-}, async () => {
+test('text blocks inside a list are left alone as well', async () => {
     const block = ['    - Family:', '        - |', '          Spouse: [[William]]'];
     const env = await open({ 'Ada.md': broken(PARENTS, ...block) });
 

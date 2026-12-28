@@ -22,7 +22,7 @@ function repairWikilinkFrontmatter(source) {
             if (!line.trim() || indent > blockIndent) return line;
             blockIndent = null;
         }
-        if (/:\s*[|>][+-]?\d?\s*(?:#.*)?\r?$/.test(line)) {
+        if (/(?::\s*|^\s*-\s+)[|>][+-]?\d?\s*(?:#.*)?\r?$/.test(line)) {
             blockIndent = indent;
             return line;
         }
@@ -121,6 +121,13 @@ function extractFootnoteDefinitions(source) {
  *   ---
  */
 
+/** Decodes the parts of a link that are encoded. A % that belongs to the name of the note stays. */
+function decodeLink(text) {
+    return text.replace(/(?:%[0-9a-f]{2})+/gi, part => {
+        try { return decodeURI(part); } catch (_) { return part; }
+    });
+}
+
 function splitOutsideLinks(str, delimiter) {
     if (typeof str !== 'string') return [String(str ?? '')];
     const tokens = [];
@@ -134,8 +141,9 @@ function splitOutsideLinks(str, delimiter) {
         const ch = str[i];
         const next = str[i + 1];
 
-        // Track quotes (only outside links)
-        if ((ch === '"' || ch === "'") && inWikilink === 0 && inBracket === 0 && inParen === 0) {
+        // Track quotes (only outside links). After a letter or digit it is an apostrophe or an inch sign.
+        const canQuote = inQuote !== null || !/[\p{L}\p{N}]/u.test(str[i - 1] || '');
+        if ((ch === '"' || ch === "'") && canQuote && inWikilink === 0 && inBracket === 0 && inParen === 0) {
             if (inQuote === ch) {
                 inQuote = null;
             } else if (inQuote === null) {
@@ -563,7 +571,7 @@ class InfoboxEditModal extends Modal {
                     const md = obsidian.htmlToMarkdown(html);
                     if (md && md.trim()) {
                         converted = md.replace(/\[([^\]]+)\]\(app:\/\/obsidian\.md\/([^)]+)\)/g, (m, label, target) => {
-                            const cleanTarget = decodeURI(target).replace(/\.md$/, '');
+                            const cleanTarget = decodeLink(target).replace(/\.md$/, '');
                             return cleanTarget === label ? `[[${cleanTarget}]]` : `[[${cleanTarget}|${label}]]`;
                         }).trim();
                     }
@@ -579,7 +587,7 @@ class InfoboxEditModal extends Modal {
                     if (/^https?:\/\//i.test(href)) {
                         return `[${linkText}](${href})`;
                     }
-                    const cleanHref = decodeURI(href.replace(/^app:\/\/obsidian\.md\//, '').replace(/\.md$/, ''));
+                    const cleanHref = decodeLink(href.replace(/^app:\/\/obsidian\.md\//, '').replace(/\.md$/, ''));
                     return (cleanHref === linkText) ? `[[${cleanHref}]]` : `[[${cleanHref}|${linkText}]]`;
                 }).replace(/<[^>]+>/g, '').trim();
             }
@@ -1131,10 +1139,22 @@ class InfoboxEditModal extends Modal {
             }
         }
 
+        // Fields written as a mapping or as plain text become a list as well
+        const { fields } = this.currentData;
+        if (fields && !Array.isArray(fields)) {
+            this.currentData.fields = typeof fields === 'object' ? groupToList(fields) : [{ Label: String(fields) }];
+        }
+
         // An entry with several values becomes one entry each, so that all of them are shown and none gets lost
         if (Array.isArray(this.currentData.fields)) {
             this.currentData.fields = this.currentData.fields.flatMap(item =>
                 item && typeof item === 'object' && Object.keys(item).length > 1 ? groupToList(item) : [item]);
+        }
+
+        // Images may have empty entries, or only a name instead of an entry
+        if (Array.isArray(this.currentData.images)) {
+            this.currentData.images = this.currentData.images.filter(Boolean).map(entry =>
+                typeof entry === 'object' && !Array.isArray(entry) ? entry : { image: this.normalizeInlineValue(entry) });
         }
 
         // Normalize images data to array
@@ -1259,7 +1279,7 @@ class ImageSuggestModal extends FuzzySuggestModal {
 
     getItems() {
         const files = this.app.vault.getFiles();
-        const imageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg', 'webp'];
+        const imageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg', 'webp', 'avif'];
         return files.filter(file => imageExtensions.includes(file.extension.toLowerCase()));
     }
 
@@ -1277,6 +1297,7 @@ class InfoboxPlugin extends Plugin {
     _repairRequests = new WeakMap();
     _footnoteDefinitions = new Map();
     _footnoteReads = new Map();
+    _chosenImages = new WeakMap();
 
     async onload() {
         const r = () => this.scheduleRefresh();
@@ -1503,6 +1524,7 @@ class InfoboxPlugin extends Plugin {
         let nextNumber = 1;
         for (const label of definitions.keys()) {
             if (/^\d+$/.test(label)) continue;
+            while (definitions.has(String(nextNumber))) nextNumber++;
             namedNumbers.set(label, String(nextNumber++));
         }
 
@@ -1658,7 +1680,7 @@ class InfoboxPlugin extends Plugin {
             }
 
             if (target) {
-                const cleanTarget = target.includes('%') ? decodeURI(target) : target;
+                const cleanTarget = decodeLink(target);
                 const link = parent.createEl('a', {
                     cls: 'internal-link infobox-link',
                     text: display || target,
@@ -1840,7 +1862,7 @@ class InfoboxPlugin extends Plugin {
                 const isMod = Keymap && typeof Keymap.isModEvent === 'function'
                     ? Keymap.isModEvent(event)
                     : Boolean(event && (event.ctrlKey || event.metaKey));
-                const href = rawHref.includes('%') ? decodeURI(rawHref) : rawHref;
+                const href = decodeLink(rawHref);
                 this.app.workspace.openLinkText(href, file.path, isMod);
             }
         });
@@ -1858,7 +1880,7 @@ class InfoboxPlugin extends Plugin {
             if (isInternal && rawHref && !link.classList?.contains('external-link') && !/^(https?|mailto|obsidian):/i.test(rawHref)) {
                 event.preventDefault();
                 event.stopPropagation();
-                const href = rawHref.includes('%') ? decodeURI(rawHref) : rawHref;
+                const href = decodeLink(rawHref);
                 this.app.workspace.openLinkText(href, file.path, 'tab');
             }
         });
@@ -1873,7 +1895,7 @@ class InfoboxPlugin extends Plugin {
             const rawHref = link.getAttribute('data-href') || link.getAttribute('href');
 
             if (isInternal && rawHref && !link.classList?.contains('external-link') && !/^(https?|mailto|obsidian):/i.test(rawHref)) {
-                const href = rawHref.includes('%') ? decodeURI(rawHref) : rawHref;
+                const href = decodeLink(rawHref);
                 this.app.workspace.trigger('hover-link', {
                     event,
                     source: 'infobox',
@@ -1898,7 +1920,7 @@ class InfoboxPlugin extends Plugin {
                 if (typeof obsidian.Menu === 'function') {
                     event.preventDefault();
                     event.stopPropagation();
-                    const href = rawHref.includes('%') ? decodeURI(rawHref) : rawHref;
+                    const href = decodeLink(rawHref);
                     const menu = new obsidian.Menu();
                     menu.addItem(item => {
                         item.setTitle('Open in new tab')
@@ -2049,12 +2071,16 @@ class InfoboxPlugin extends Plugin {
                         event.preventDefault();
                         event.stopPropagation();
 
+                        this._chosenImages.set(ct, { path: file.path, index });
                         showImage(entry, index);
                     });
                 });
             }
 
-            showImage(images[0], 0);
+            // Every change in the vault builds the panel again, the chosen image stays
+            const chosen = this._chosenImages.get(ct);
+            const shown = chosen?.path === file.path && images[chosen.index] ? chosen.index : 0;
+            showImage(images[shown], shown);
         }
 
         // Tags

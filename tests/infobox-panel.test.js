@@ -207,18 +207,14 @@ test('the right mouse button does not open a tab', async () => {
 // ── Known bugs ───────────────────────────────────────────────────
 
 for (const [name, target, details] of LINKS) {
-    test(`a note with % in its name is reached on ${name}`, {
-        todo: 'BUG IB-12: the name is decoded like a web address, which fails'
-    }, async () => {
+    test(`a note with % in its name is reached on ${name}`, async () => {
         const env = await start({ notes: { 'Ada.md': note('title: "[[100% wool]]"') }, open: ['Ada.md'] });
         send(env.panel().querySelector('a'), name, details);
         assert.equal(target(env), '100% wool');
     });
 }
 
-test('the chosen image stays when another note changes', {
-    todo: 'BUG IB-13: every change in the vault builds all panels again, with the first image'
-}, async () => {
+test('the chosen image stays when another note changes', async () => {
     const env = await openGallery();
     click(env.panel().querySelectorAll('.infobox-image-tab')[1]);
 
@@ -228,9 +224,7 @@ test('the chosen image stays when another note changes', {
     assert.equal(image(env)[0], 'app://vault/engine.png');
 });
 
-test('all kinds of images that Obsidian shows can be chosen', {
-    todo: 'BUG IB-14: avif is missing'
-}, async () => {
+test('all kinds of images that Obsidian shows can be chosen', async () => {
     const files = ['a.AVIF', 'b.bmp', 'c.gif', 'd.jpeg', 'e.JPG', 'f.png', 'g.svg', 'h.webp'];
     const env = await start({ notes: { 'Ada.md': note('title: Ada', 'image: a.png') }, attachments: files, open: ['Ada.md'] });
     click(byLabel(env.edit(), 'Browse vault images')[0]);
