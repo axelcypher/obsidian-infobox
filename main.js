@@ -298,16 +298,27 @@ function deleteWithUndo(input, start, end) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+function reportFailure(error) {
+    console.error('[Infobox] Save failed', error);
+    new obsidian.Notice('Infobox: this could not be saved. Please check the properties of the note.');
+}
+
 class InfoboxEditModal extends Modal {
     constructor(app, file, currentData) {
         super(app);
         this.setTitle('Edit Infobox');
         this.file = file;
         this.currentData = currentData;
-        this.debouncedSave = debounce(this.saveDetails.bind(this), 300, true);
-        this.debouncedSaveFields = debounce(this.saveFields.bind(this), 300, true);
-        this.debouncedSaveGallery = debounce(this.saveGallery.bind(this), 300, true);
-        this.debouncedSaveTags = debounce(this.saveTags.bind(this), 300, true);
+        this.changed = new Set();
+        this.writing = Promise.resolve();
+        const autosave = name => {
+            const run = debounce(() => this.write(name).catch(reportFailure), 300, true);
+            return Object.assign(() => { this.changed.add(name); return run(); }, { cancel: () => run.cancel?.() });
+        };
+        this.debouncedSave = autosave('saveDetails');
+        this.debouncedSaveFields = autosave('saveFields');
+        this.debouncedSaveGallery = autosave('saveGallery');
+        this.debouncedSaveTags = autosave('saveTags');
         this.draggedIndex = null;
         this.draggedTagIndex = null;
         this.draggedImageIndex = null;
@@ -317,6 +328,22 @@ class InfoboxEditModal extends Modal {
 
     normalizeInlineValue(value) {
         return InfoboxPlugin.prototype.normalizeInlineValue.call(this, value);
+    }
+
+    // One after another, and only what was changed here: the rest may have changed in the note meanwhile
+    write(name) {
+        const run = this.writing.then(async () => {
+            this.changed.delete(name);
+            try { await this[name](); }
+            catch (error) { this.changed.add(name); throw error; }
+        });
+        this.writing = run.catch(() => {});
+        return run;
+    }
+
+    async writeAndShow(name, show) {
+        await this.write(name).catch(reportFailure);
+        show();
     }
 
     async saveDetails() {
@@ -380,7 +407,7 @@ class InfoboxEditModal extends Modal {
     addField(defaultObj) {
         if (!this.currentData.fields) this.currentData.fields = [];
         this.currentData.fields.push(defaultObj);
-        this.saveFields().then(() => this.renderFieldsEditor());
+        this.writeAndShow('saveFields', () => this.renderFieldsEditor());
     }
 
     duplicateField(index) {
@@ -390,13 +417,13 @@ class InfoboxEditModal extends Modal {
         const original = this.currentData.fields[index];
         const cloned = JSON.parse(JSON.stringify(original));
         this.currentData.fields.splice(index + 1, 0, cloned);
-        this.saveFields().then(() => this.renderFieldsEditor());
+        this.writeAndShow('saveFields', () => this.renderFieldsEditor());
     }
 
     removeField(index) {
         if (!this.currentData.fields) return;
         this.currentData.fields.splice(index, 1);
-        this.saveFields().then(() => this.renderFieldsEditor());
+        this.writeAndShow('saveFields', () => this.renderFieldsEditor());
     }
 
     moveField(fromIndex, toIndex) {
@@ -406,7 +433,7 @@ class InfoboxEditModal extends Modal {
 
         const [item] = this.currentData.fields.splice(fromIndex, 1);
         this.currentData.fields.splice(toIndex, 0, item);
-        this.saveFields().then(() => this.renderFieldsEditor());
+        this.writeAndShow('saveFields', () => this.renderFieldsEditor());
     }
 
     moveImage(fromIndex, toIndex, container) {
@@ -416,7 +443,7 @@ class InfoboxEditModal extends Modal {
 
         const [img] = this.currentData.images.splice(fromIndex, 1);
         this.currentData.images.splice(toIndex, 0, img);
-        this.saveGallery().then(() => this.renderGalleryEditor(container));
+        this.writeAndShow('saveGallery', () => this.renderGalleryEditor(container));
     }
 
     moveTag(fromIndex, toIndex, container) {
@@ -710,7 +737,7 @@ class InfoboxEditModal extends Modal {
                 labelInput.addEventListener('change', e => {
                     const newKey = e.target.value.trim() || 'Label';
                     this.currentData.fields[index] = { [newKey]: valInput.value };
-                    this.saveFields().then(() => this.renderFieldsEditor());
+                    this.writeAndShow('saveFields', () => this.renderFieldsEditor());
                 });
 
                 valInput.addEventListener('input', e => {
@@ -862,7 +889,7 @@ class InfoboxEditModal extends Modal {
             });
             removeBtn.addEventListener('click', () => {
                 this.currentData.images.splice(index, 1);
-                this.saveGallery().then(() => this.renderGalleryEditor(container));
+                this.writeAndShow('saveGallery', () => this.renderGalleryEditor(container));
             });
 
             // Tab label
@@ -927,7 +954,7 @@ class InfoboxEditModal extends Modal {
         addImgBtn.addEventListener('click', () => {
             if (!this.currentData.images) this.currentData.images = [];
             this.currentData.images.push({ label: '', image: '', caption: '' });
-            this.saveGallery().then(() => this.renderGalleryEditor(container));
+            this.writeAndShow('saveGallery', () => this.renderGalleryEditor(container));
         });
     }
 
@@ -1196,10 +1223,10 @@ class InfoboxEditModal extends Modal {
                 save.cancel?.();
             }
             try {
-                await this.saveDetails();
-                await this.saveFields();
-                await this.saveGallery();
-                await this.saveTags();
+                await this.writing;
+                for (const name of ['saveDetails', 'saveFields', 'saveGallery', 'saveTags']) {
+                    if (this.changed.has(name)) await this.write(name);
+                }
                 this.close();
             } catch (error) {
                 console.error('[Infobox] Save failed', error);

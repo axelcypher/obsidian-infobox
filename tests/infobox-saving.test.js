@@ -399,9 +399,7 @@ test('a second value in the same entry survives an edit of the first', async () 
     assert.match(env.note('Ada.md'), /Died: 1852/);
 });
 
-test('"Save" only writes what was changed in the editor', {
-    todo: 'BUG IB-4: it writes everything from the copy that it was opened with'
-}, async () => {
+test('"Save" only writes what was changed in the editor', async () => {
     const { env, editor, infobox } = await openEditor();
 
     // Meanwhile another device adds a field.
@@ -414,9 +412,7 @@ test('"Save" only writes what was changed in the editor', {
     assert.deepEqual(infobox().fields[2], { Died: '1852' });
 });
 
-test('an edit that could not be saved is reported', {
-    todo: 'BUG IB-5: only "Save" says so, the promised saving by itself fails in silence'
-}, async () => {
+test('an edit that could not be saved is reported', async () => {
     // Broken YAML: there is no infobox to see, so "Add infobox" is the obvious thing to do.
     const env = await start({ notes: { 'Ada.md': '---\nstatus: "open\n---\nText.\n' }, open: ['Ada.md'] });
     const broken = Promise.reject(new Error('invalid YAML'));
@@ -431,6 +427,24 @@ test('an edit that could not be saved is reported', {
     }
 
     assert.notEqual(notices.length, 0);
+});
+
+test('what could not be saved by itself is reported and written by "Save"', async t => {
+    t.mock.method(console, 'error', () => {});
+    const { env, editor, infobox } = await openEditor();
+
+    env.failWith(new Error('Broken properties'));
+    fill(one(editor, 'Subtitle'), 'Mathematician');
+    await runTimers();
+    click(one(editor, 'Add label'));
+    await settle();
+    assert.equal(notices.length, 2);
+
+    env.failWith();
+    click(one(editor, 'Save infobox'));
+    await settle();
+    assert.equal(infobox().subtitle, 'Mathematician');
+    assert.deepEqual(infobox().fields.at(-1), { 'New label': 'Value' });
 });
 
 for (const path of ['Scan.pdf', 'Photo.jpg', 'Board.canvas']) {
