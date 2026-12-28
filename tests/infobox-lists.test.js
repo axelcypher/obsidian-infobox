@@ -51,9 +51,7 @@ test('a group of entries is readable', async () => {
 // ── Known bugs ───────────────────────────────────────────────────
 
 for (const value of ['1,80 m', '1,000,000 people', '3,5 kg']) {
-    test(`${value} is a number, not a list`, {
-        todo: 'BUG IB-10: a comma between digits counts as a separator'
-    }, async () => {
+    test(`${value} is a number, not a list`, async () => {
         assert.deepEqual(await shown(value), [value]);
     });
 }

@@ -170,9 +170,7 @@ for (const [label, text] of [
     ['Field value', "Newton's laws"], ['Field value', 'E = mc²'], ['Field value', '5" disk'], ['Image path', 'my_photo.jpg'],
     ['Add tag', 'to_read']
 ]) {
-    test(`${text} typed into "${label}" stays as it is`, {
-        todo: 'BUG IB-8: quotes and signs always bring a second one, also in the middle of a word'
-    }, async () => {
+    test(`${text} typed into "${label}" stays as it is`, async () => {
         const input = await openField(label);
         type(input, text);
         assert.equal(input.value, text);

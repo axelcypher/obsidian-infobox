@@ -151,7 +151,7 @@ Field values containing multiple items are automatically rendered as a bulleted 
 - YAML lists: `Known for: [General relativity, Special relativity]`
 - Multiline strings with `- ` bullets
 - Pipe-separated: `Known for: General relativity | Special relativity`
-- Comma-separated: `Known for: General relativity, Special relativity`
+- Comma-separated: `Known for: General relativity, Special relativity` (a comma between two digits, as in `1,80 m`, does not separate)
 
 Delimiters inside wikilinks (such as alias pipes or commas) are preserved and will not split the link.
 
