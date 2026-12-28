@@ -178,7 +178,8 @@ function splitOutsideLinks(str, delimiter) {
         }
 
         // Delimiter matching (only split when outside all links, brackets, and quotes)
-        if (ch === delimiter && inWikilink === 0 && inBracket === 0 && inParen === 0 && inQuote === null) {
+        const inNumber = ch === ',' && /\d/.test(str[i - 1] || '') && /\d/.test(next || '');
+        if (ch === delimiter && !inNumber && inWikilink === 0 && inBracket === 0 && inParen === 0 && inQuote === null) {
             if (current.trim().length > 0) {
                 tokens.push(current.trim());
             }
