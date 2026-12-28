@@ -389,9 +389,7 @@ for (const [name, value, kept] of [
 
 // ── Known bugs ───────────────────────────────────────────────────
 
-test('a second value in the same entry survives an edit of the first', {
-    todo: 'BUG IB-3: the entry is replaced as a whole, what the editor does not show is gone'
-}, async () => {
+test('a second value in the same entry survives an edit of the first', async () => {
     const { env, editor } = await openEditor('---\ninfobox:\n  title: Ada\n  fields:\n    - Born: 1815\n      Died: 1852\n---\n');
 
     fill(one(editor, 'Field value'), 'in London');

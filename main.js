@@ -1098,6 +1098,12 @@ class InfoboxEditModal extends Modal {
             }
         }
 
+        // An entry with several values becomes one entry each, so that all of them are shown and none gets lost
+        if (Array.isArray(this.currentData.fields)) {
+            this.currentData.fields = this.currentData.fields.flatMap(item =>
+                item && typeof item === 'object' && Object.keys(item).length > 1 ? groupToList(item) : [item]);
+        }
+
         // Normalize images data to array
         if (!Array.isArray(this.currentData.images) || this.currentData.images.length === 0) {
             if (this.currentData.image) {
