@@ -456,11 +456,11 @@ for (const path of ['Scan.pdf', 'Photo.jpg', 'Board.canvas']) {
 
 for (const [name, lines, kept] of [
     ['fields written as a mapping', '  fields:\n    Born: 1815\n    Died: 1852\n', ['1815', '1852']],
-    ['an empty entry among the images', '  images:\n    -\n    - image: ada.jpg\n', ['ada.jpg']]
+    ['an empty entry among the images', '  images:\n    -\n    - image: ada.jpg\n', ['ada.jpg']],
+    ['fields written as plain text', '  fields: Born 1815\n', ['Born 1815']],
+    ['images that are only names', '  images: [ada.jpg, engine.png]\n', ['ada.jpg', 'engine.png']]
 ]) {
-    test(`the editor also opens with ${name} and keeps them`, {
-        todo: 'BUG IB-7: it stops half way, without fields and without "Save"'
-    }, async () => {
+    test(`the editor also opens with ${name} and keeps them`, async () => {
         const env = await start({ notes: { 'Ada.md': `---\ninfobox:\n  title: Ada\n${lines}---\n` }, open: ['Ada.md'] });
         assert.doesNotThrow(() => env.edit());
 
@@ -471,3 +471,19 @@ for (const [name, lines, kept] of [
         for (const text of kept) assert.ok(env.note('Ada.md').includes(text), text);
     });
 }
+
+test('fields written as a mapping and images that are only names become lists with the first change', async () => {
+    const env = await start({
+        notes: { 'Ada.md': '---\ninfobox:\n  title: Ada\n  images: [ada.jpg, engine.png]\n  fields:\n    Born: 1815\n    Died: 1852\n---\n' },
+        open: ['Ada.md']
+    });
+    const editor = env.edit();
+    fill(byLabel(editor, 'Field value')[1], '1853');
+    fill(byLabel(editor, 'Image caption')[0], 'Portrait');
+    click(one(editor, 'Save infobox'));
+    await settle();
+
+    const { fields, images } = env.properties('Ada.md').infobox;
+    assert.deepEqual(fields, [{ Born: 1815 }, { Died: '1853' }]);
+    assert.deepEqual(images, [{ image: 'ada.jpg', caption: 'Portrait' }, { image: 'engine.png' }]);
+});

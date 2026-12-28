@@ -177,12 +177,10 @@ for (const [label, text] of [
     });
 }
 
-test('a copied link to a note with % in its name can be pasted', {
-    todo: 'BUG IB-12: decoding the name fails, and nothing is pasted at all'
-}, async () => {
+test('a copied link to a note with % in its name can be pasted', async () => {
     const input = await openField('Field value', 'See ');
     assert.doesNotThrow(() => paste(input, {
         'text/plain': '100% wool', 'text/html': '<a href="app://obsidian.md/100%%20wool.md">100% wool</a>'
     }));
-    assert.notEqual(input.value, 'See ');
+    assert.equal(input.value, 'See [[100% wool]]');
 });

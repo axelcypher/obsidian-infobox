@@ -80,9 +80,7 @@ test('anything that is not text has no definitions', () => {
 
 // ── Known bugs ───────────────────────────────────────────────────
 
-test('two different footnotes never carry the same number', {
-    todo: 'BUG IB-15: names are counted from 1, also when there is a [^1]'
-}, async () => {
+test('two different footnotes never carry the same number', async () => {
     const env = await start({ notes: { 'Ada.md': NOTE }, open: ['Ada.md'] });
     const [first, painter] = references(env).map(link => link.textContent);
     assert.notEqual(first, painter);

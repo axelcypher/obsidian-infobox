@@ -56,8 +56,6 @@ for (const value of ['1,80 m', '1,000,000 people', '3,5 kg']) {
     });
 }
 
-test('an apostrophe does not keep a list from being split', {
-    todo: 'BUG IB-11: it counts as an opening quotation mark, everything after it is one text'
-}, async () => {
+test('an apostrophe does not keep a list from being split', async () => {
     assert.deepEqual(await shown("Newton's laws | Optics"), ["Newton's laws", 'Optics']);
 });
