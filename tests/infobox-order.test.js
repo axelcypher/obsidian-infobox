@@ -134,9 +134,7 @@ test('a drag that is given up, or ends where it began, changes nothing', async (
 
 // ── Known bugs ───────────────────────────────────────────────────
 
-test('after a new label the cursor stays in the value it went to', {
-    todo: 'BUG IB-9: the rows are built again, what is typed next goes nowhere'
-}, async () => {
+test('after a new label the cursor stays in the value it went to', async () => {
     const { env, editor } = await openEditor();
     const [label] = byLabel(editor, 'Field label');
 
@@ -149,9 +147,7 @@ test('after a new label the cursor stays in the value it went to', {
     assert.deepEqual(env.infobox('Ada.md').fields[1], { Birthday: '1815 in London' });
 });
 
-test('several tags can be typed one after another', {
-    todo: 'BUG IB-9: the field is built again after the first tag, the next one goes nowhere'
-}, async () => {
+test('several tags can be typed one after another', async () => {
     const { editor, tags } = await openEditor();
 
     byLabel(editor, 'Add tag')[0].focus();

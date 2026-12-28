@@ -738,8 +738,10 @@ class InfoboxEditModal extends Modal {
 
                 labelInput.addEventListener('change', e => {
                     const newKey = e.target.value.trim() || 'Label';
+                    labelInput.value = newKey;
                     this.currentData.fields[index] = { [newKey]: valInput.value };
-                    this.writeAndShow('saveFields', () => this.renderFieldsEditor());
+                    // The rows stay as they are, the cursor may already be in one of them
+                    this.writeAndShow('saveFields', () => { if (newKey.toLowerCase() === 'section') this.renderFieldsEditor(); });
                 });
 
                 valInput.addEventListener('input', e => {
@@ -1078,6 +1080,7 @@ class InfoboxEditModal extends Modal {
             tagInput.value = '';
             this.debouncedSaveTags();
             this.renderTagsEditor(container);
+            container.querySelector('[aria-label="Add tag"]').focus();
         };
 
         tagInput.addEventListener('keydown', e => {
