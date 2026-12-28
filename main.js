@@ -503,7 +503,9 @@ class InfoboxEditModal extends Modal {
         }
 
         // 3. Auto-insert closing pair without selection
-        if (!hasSelection && pairs[key]) {
+        // (quotes not after a letter or digit, there they are an apostrophe or inch sign; other signs only around a selection)
+        const pairsUp = '[({'.includes(key) || ('"\'`'.includes(key) && !/[\p{L}\p{N}]/u.test(val[start - 1] || ''));
+        if (!hasSelection && pairs[key] && pairsUp) {
             e.preventDefault();
             const openChar = key;
             const closeChar = pairs[key];
